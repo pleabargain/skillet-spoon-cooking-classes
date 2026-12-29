@@ -1,0 +1,462 @@
+/// Cost, break-even, marketing and promotion estimates for cooking classes.
+/// Everything here is pure: the WebAssembly exports at the bottom call these functions.
+namespace cookcalc
+
+@derive(std.Json, std.Show)
+pub struct CatalogClass {
+    id: u64
+    title: str
+    category: str
+    chef: str
+    venue: str
+    next_session: str
+    level: str
+    description: str
+    menu: Vec<str>
+    duration_min: u64
+    ticket_cents: u64
+    max_seats: u64
+    seats_left: u64
+    highlights: str
+}
+
+@derive(std.Json, std.Show)
+pub struct IngredientCost {
+    name: str
+    qty: u64
+    unit: str
+    line_cost_cents: u64
+}
+
+@derive(std.Json, std.Show)
+pub struct Estimate {
+    class_id: u64
+    title: str
+    venue: str
+    participants: u64
+    max_seats: u64
+    ticket_cents: u64
+    revenue_cents: u64
+    ingredient_per_head_cents: u64
+    ingredient_cost_cents: u64
+    estimated_ingredient_cost_cents: u64
+    ingredient_risk_cents: u64
+    venue_cost_cents: u64
+    chef_cents: u64
+    supplies_cents: u64
+    marketing_cost_cents: u64
+    total_cost_cents: u64
+    profit_cents: i64
+    estimated_profit_cents: i64
+    profit_per_participant_cents: i64
+    margin_bp: i64
+    contribution_per_participant_cents: i64
+    break_even_participants: u64
+    operating_break_even_participants: u64
+    break_even_revenue_cents: u64
+    break_even_reached: bool
+    leads_needed: u64
+    clicks_needed: u64
+    daily_clicks: u64
+    days_to_fill: u64
+    ad_spend_cents: u64
+    campaign_base_cents: u64
+    market_density_bp: u64
+    touches: u64
+    pieces_total: u64
+    pieces_flyers: u64
+    pieces_posters: u64
+    pieces_social: u64
+    pieces_partner: u64
+    creative_assets: u64
+    ingredient_lines: Vec<IngredientCost>
+}
+
+@derive(std.Json, std.Show)
+pub struct OverviewClass {
+    class_id: u64
+    title: str
+    venue: str
+    ticket_cents: u64
+    max_seats: u64
+    revenue_cents: u64
+    ingredient_cost_cents: u64
+    estimated_ingredient_cost_cents: u64
+    venue_cost_cents: u64
+    marketing_cost_cents: u64
+    total_cost_cents: u64
+    profit_cents: i64
+    estimated_profit_cents: i64
+    margin_bp: i64
+    break_even_participants: u64
+    operating_break_even_participants: u64
+    break_even_reached: bool
+    days_to_fill: u64
+    pieces_total: u64
+    creative_assets: u64
+}
+
+pub struct MarketingPlan {
+    leads_needed: u64
+    clicks_needed: u64
+    daily_clicks: u64
+    days_to_fill: u64
+    ad_spend_cents: u64
+    campaign_base_cents: u64
+    marketing_cost_cents: u64
+    pieces_total: u64
+    pieces_flyers: u64
+    pieces_posters: u64
+    pieces_social: u64
+    pieces_partner: u64
+    creative_assets: u64
+}
+
+/// Divide and round up. Returns 0 when b is 0.
+pub fn ceil_div(a: u64, b: u64) -> u64 {
+    if b == 0 { 0 } else { (a + b - 1) / b }
+}
+
+/// Cost of one ingredient for one participant, rounded up to a whole cent.
+pub fn ingredient_line_cost(g: Ingredient) -> u64 {
+    ceil_div(g.qty * g.pack_cents, g.pack_qty)
+}
+
+/// Exact recipe cost for one participant.
+pub fn ingredient_per_head(ings: Vec<Ingredient>) -> u64 {
+    let total: u64 = 0
+    for g in ings { total += ingredient_line_cost(g) }
+    total
+}
+
+/// Marketing plan for a target number of participants in a market of `density_bp`.
+/// density_bp is 10000 for a normal market, 20000 for a very dense commercial market.
+pub fn marketing_plan(participants: u64, m: MarketingDefaults, density_bp: u64) -> MarketingPlan {
+    let density = std.num.clamp(density_bp, 5000, 40000)
+    let leads = ceil_div(participants * 10000, std.num.max(m.lead_to_booking_bp, 1))
+    let clicks = ceil_div(leads * 10000, std.num.max(m.click_to_lead_bp, 1))
+    let ad_spend = clicks * m.ad_cpc_cents
+    let daily_clicks = std.num.max(1, m.daily_reach * m.click_through_bp / 10000)
+    let days = m.setup_days + ceil_div(clicks, daily_clicks)
+    // A dense market needs more exposures per lead, so it needs more pieces.
+    let pieces = ceil_div(leads * m.touches * density, std.num.max(m.piece_yield_bp, 1))
+    let flyers = pieces * 35 / 100
+    let posters = pieces * 10 / 100
+    let social = pieces * 30 / 100
+    let partner = pieces - flyers - posters - social
+    let designs = std.num.max(1, ceil_div(flyers, 500))
+        + std.num.max(1, ceil_div(posters, 50))
+        + std.num.max(1, ceil_div(social, 40))
+        + std.num.max(1, ceil_div(partner, 200))
+    MarketingPlan {
+        leads_needed: leads
+        clicks_needed: clicks
+        daily_clicks
+        days_to_fill: days
+        ad_spend_cents: ad_spend
+        campaign_base_cents: m.campaign_base_cents
+        marketing_cost_cents: ad_spend + m.campaign_base_cents
+        pieces_total: pieces
+        pieces_flyers: flyers
+        pieces_posters: posters
+        pieces_social: social
+        pieces_partner: partner
+        creative_assets: designs
+    }
+}
+
+/// Break-even participants that cover venue, ingredients, chef and supplies (before marketing).
+pub fn operating_break_even(c: CookingClass, ticket_cents: u64) -> u64 {
+    let per_head = ingredient_per_head(c.ingredients)
+    let margin = std.num.max(1, c.venue_per_head_cents + per_head)
+    let contribution = if ticket_cents > margin { ticket_cents - margin } else { 0 }
+    if contribution == 0 { return 0 }
+    let fixed = c.venue_fixed_cents + c.chef_cents + c.fixed_supplies_cents + c.pantry_cents
+    ceil_div(fixed, contribution)
+}
+
+/// Break-even participants that also cover the estimated marketing cost.
+/// The marketing cost grows with the participant count, so this finds the fixed point.
+pub fn break_even_with_marketing(c: CookingClass, ticket_cents: u64, density_bp: u64) -> u64 {
+    let per_head = ingredient_per_head(c.ingredients)
+    let margin = c.venue_per_head_cents + per_head
+    let contribution = if ticket_cents > margin { ticket_cents - margin } else { 0 }
+    if contribution == 0 { return 0 }
+    let fixed = c.venue_fixed_cents + c.chef_cents + c.fixed_supplies_cents + c.pantry_cents
+    loop (i: u64 = 0, n: u64 = 1) {
+        if i >= 24 { break n }
+        let plan = marketing_plan(n, c.marketing, density_bp)
+        let need = ceil_div(fixed + plan.marketing_cost_cents, contribution)
+        if need == n { break n } else { continue(i + 1, std.num.max(need, 1)) }
+    }
+}
+
+/// Full estimate for one class at a chosen participant count, ticket price and market density.
+pub fn estimate_for(c: CookingClass, participants: u64, ticket_cents: u64, density_bp: u64) -> Estimate {
+    let density = std.num.clamp(density_bp, 5000, 40000)
+    let per_head = ingredient_per_head(c.ingredients)
+    let ingredient_cost = per_head * participants + c.pantry_cents
+    let uplift = 10000 + c.waste_bp + c.price_swing_bp
+    let estimated_ingredient = ceil_div(ingredient_cost * uplift, 10000)
+    let risk = estimated_ingredient - ingredient_cost
+    let venue_cost = c.venue_fixed_cents + c.venue_per_head_cents * participants
+    let plan = marketing_plan(participants, c.marketing, density)
+    let total = ingredient_cost + venue_cost + c.chef_cents + c.fixed_supplies_cents + plan.marketing_cost_cents
+    let revenue = ticket_cents * participants
+    let profit = revenue.to_i64() - total.to_i64()
+    let est_profit = profit - risk.to_i64()
+    let per_participant = if participants > 0 { profit / participants.to_i64() } else { 0 }
+    let margin_bp = if revenue > 0 { profit * 10000 / revenue.to_i64() } else { 0 }
+    let contribution = ticket_cents.to_i64() - per_head.to_i64() - c.venue_per_head_cents.to_i64()
+    let be = break_even_with_marketing(c, ticket_cents, density)
+    let op_be = operating_break_even(c, ticket_cents)
+    let lines: Vec<IngredientCost> = []
+    for g in c.ingredients {
+        lines.push(IngredientCost {
+            name: g.name.clone()
+            qty: g.qty
+            unit: g.unit.clone()
+            line_cost_cents: ingredient_line_cost(g)
+        })
+    }
+    Estimate {
+        class_id: c.id
+        title: c.title.clone()
+        venue: c.venue.clone()
+        participants
+        max_seats: c.max_seats
+        ticket_cents
+        revenue_cents: revenue
+        ingredient_per_head_cents: per_head
+        ingredient_cost_cents: ingredient_cost
+        estimated_ingredient_cost_cents: estimated_ingredient
+        ingredient_risk_cents: risk
+        venue_cost_cents: venue_cost
+        chef_cents: c.chef_cents
+        supplies_cents: c.fixed_supplies_cents
+        marketing_cost_cents: plan.marketing_cost_cents
+        total_cost_cents: total
+        profit_cents: profit
+        estimated_profit_cents: est_profit
+        profit_per_participant_cents: per_participant
+        margin_bp
+        contribution_per_participant_cents: contribution
+        break_even_participants: be
+        operating_break_even_participants: op_be
+        break_even_revenue_cents: be * ticket_cents
+        break_even_reached: be > 0 && be <= c.max_seats
+        leads_needed: plan.leads_needed
+        clicks_needed: plan.clicks_needed
+        daily_clicks: plan.daily_clicks
+        days_to_fill: plan.days_to_fill
+        ad_spend_cents: plan.ad_spend_cents
+        campaign_base_cents: plan.campaign_base_cents
+        market_density_bp: density
+        touches: c.marketing.touches
+        pieces_total: plan.pieces_total
+        pieces_flyers: plan.pieces_flyers
+        pieces_posters: plan.pieces_posters
+        pieces_social: plan.pieces_social
+        pieces_partner: plan.pieces_partner
+        creative_assets: plan.creative_assets
+        ingredient_lines: lines
+    }
+}
+
+/// Public catalog for the storefront, with no internal cost data.
+pub fn catalog() -> Vec<CatalogClass> {
+    let out: Vec<CatalogClass> = []
+    for c in classes() {
+        let highlights = std.text.join(c.menu, " | ")
+        out.push(CatalogClass {
+            id: c.id
+            title: c.title.clone()
+            category: c.category.clone()
+            chef: c.chef.clone()
+            venue: c.venue.clone()
+            next_session: c.next_session.clone()
+            level: c.level.clone()
+            description: c.description.clone()
+            menu: c.menu.clone()
+            duration_min: c.duration_min
+            ticket_cents: c.ticket_cents
+            max_seats: c.max_seats
+            seats_left: c.max_seats - c.id % 5
+            highlights
+        })
+    }
+    out
+}
+
+/// One row per class at full capacity, for the admin overview table.
+pub fn overview() -> Vec<OverviewClass> {
+    let out: Vec<OverviewClass> = []
+    for c in classes() {
+        let e = estimate_for(c, c.max_seats, c.ticket_cents, 10000)
+        out.push(OverviewClass {
+            class_id: e.class_id
+            title: e.title.clone()
+            venue: e.venue.clone()
+            ticket_cents: e.ticket_cents
+            max_seats: e.max_seats
+            revenue_cents: e.revenue_cents
+            ingredient_cost_cents: e.ingredient_cost_cents
+            estimated_ingredient_cost_cents: e.estimated_ingredient_cost_cents
+            venue_cost_cents: e.venue_cost_cents
+            marketing_cost_cents: e.marketing_cost_cents
+            total_cost_cents: e.total_cost_cents
+            profit_cents: e.profit_cents
+            estimated_profit_cents: e.estimated_profit_cents
+            margin_bp: e.margin_bp
+            break_even_participants: e.break_even_participants
+            operating_break_even_participants: e.operating_break_even_participants
+            break_even_reached: e.break_even_reached
+            days_to_fill: e.days_to_fill
+            pieces_total: e.pieces_total
+            creative_assets: e.creative_assets
+        })
+    }
+    out
+}
+
+/// Find a class by id. Returns .None when the id is unknown.
+pub fn find_class(id: u64) -> Option<CookingClass> {
+    for c in classes() {
+        if c.id == id { return .Some(c.clone()) }
+    }
+    .None
+}
+
+/// Estimate for a class id, with safe fallbacks for bad input.
+pub fn estimate_by_id(class_id: u64, participants: u64, ticket_cents: u64, density_bp: u64) -> Option<Estimate> {
+    let c = find_class(class_id) ?? { return .None }
+    let price = if ticket_cents == 0 { c.ticket_cents } else { ticket_cents }
+    .Some(estimate_for(c, participants, price, density_bp))
+}
+
+// ---------------------------------------------------------------------------
+// WebAssembly exports. Each writes UTF-8 JSON into `out` and returns its length.
+// ---------------------------------------------------------------------------
+
+priv fn write_out(text: str, mut out: [u8]) -> i32 {
+    let n = std.num.min(text.len(), out.len())
+    for i in 0..n { out[i] = text.byte(i) }
+    n.to_i32()
+}
+
+@export("catalog_json")
+pub fn catalog_json(mut out: [u8]) -> i32 {
+    let items = catalog()
+    write_out(std.json.encode(items), mut out)
+}
+
+@export("admin_overview_json")
+pub fn admin_overview_json(mut out: [u8]) -> i32 {
+    let rows = overview()
+    write_out(std.json.encode(rows), mut out)
+}
+
+@export("estimate_json")
+pub fn estimate_json(class_id: u32, participants: u32, ticket_cents: u64, density_bp: u32, mut out: [u8]) -> i32 {
+    let result = estimate_by_id(class_id.to_u64(), participants.to_u64(), ticket_cents, density_bp.to_u64())
+    match result {
+        .Some(e) => write_out(std.json.encode(e), mut out),
+        .None => write_out("{}", mut out),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test "ingredient lines round pack costs up to the cent" {
+    let flour = Ingredient { name: "Flour", qty: 150, unit: "g", pack_cents: 189, pack_qty: 1000 }
+    assert ingredient_line_cost(flour) == 29
+    let eggs = Ingredient { name: "Eggs", qty: 2, unit: "each", pack_cents: 520, pack_qty: 12 }
+    assert ingredient_line_cost(eggs) == 87
+}
+
+test "pasta class has a stable per-head ingredient cost" {
+    let assert .Some(c) = find_class(1)
+    let per_head = ingredient_per_head(c.ingredients)
+    assert per_head == 494
+}
+
+test "profit equals revenue minus every cost line" {
+    let assert .Some(c) = find_class(1)
+    let e = estimate_for(c, 12, c.ticket_cents, 10000)
+    assert e.revenue_cents == 78000
+    assert e.profit_cents == e.revenue_cents.to_i64() - e.total_cost_cents.to_i64()
+    assert e.estimated_ingredient_cost_cents >= e.ingredient_cost_cents
+    assert e.estimated_profit_cents == e.profit_cents - e.ingredient_risk_cents.to_i64()
+}
+
+test "break-even participants reach zero profit and one fewer does not" {
+    let assert .Some(c) = find_class(1)
+    let be = break_even_with_marketing(c, c.ticket_cents, 10000)
+    assert be == 13
+    let at_be = estimate_for(c, be, c.ticket_cents, 10000)
+    assert at_be.profit_cents >= 0
+    let below = estimate_for(c, be - 1, c.ticket_cents, 10000)
+    assert below.profit_cents < 0
+    assert at_be.break_even_reached
+}
+
+test "break-even below the ticket price margin is reported as zero" {
+    let assert .Some(c) = find_class(6)
+    let e = estimate_for(c, 10, 500, 10000)
+    assert e.contribution_per_participant_cents < 0
+    assert e.break_even_participants == 0
+    assert !e.break_even_reached
+}
+
+test "a denser market needs more promotion pieces" {
+    let assert .Some(c) = find_class(1)
+    let normal = estimate_for(c, 12, c.ticket_cents, 10000)
+    let dense = estimate_for(c, 12, c.ticket_cents, 20000)
+    assert dense.pieces_total == normal.pieces_total * 2
+    assert dense.pieces_total == dense.pieces_flyers + dense.pieces_posters + dense.pieces_social + dense.pieces_partner
+    assert dense.creative_assets >= 4
+}
+
+test "marketing plan fills seats through leads and clicks" {
+    let assert .Some(c) = find_class(2)
+    let p = marketing_plan(12, c.marketing, 10000)
+    // 12 bookings at 38% booking rate -> 32 leads
+    assert p.leads_needed == 32
+    // 32 leads at 10% lead rate -> 320 clicks
+    assert p.clicks_needed == 320
+    // 3500 impressions * 2.2% = 77 clicks per day, plus 4 setup days
+    assert p.daily_clicks == 77
+    assert p.days_to_fill == 4 + ceil_div(320, 77)
+    assert p.ad_spend_cents == 320 * 120
+    assert p.marketing_cost_cents == p.ad_spend_cents + 6500
+}
+
+test "catalog covers eight different classes and hides cost data" {
+    let items = catalog()
+    assert items.len() == 8
+    let assert .Some(first) = items.get_view(0)
+    assert first.title == "Pasta From Scratch"
+    assert first.ticket_cents == 6500
+    let text = std.json.encode(items)
+    assert text.contains("Pasta From Scratch")
+    assert !text.contains("venue_fixed_cents")
+}
+
+test "overview has one row per class at full capacity" {
+    let rows = overview()
+    assert rows.len() == 8
+    let assert .Some(pasta) = rows.get_view(0)
+    assert pasta.max_seats == 16
+    assert pasta.break_even_participants == 13
+    assert pasta.break_even_reached
+}
+
+test "unknown class id gives no estimate" {
+    assert estimate_by_id(999, 10, 6500, 10000).is_none()
+    let assert .Some(e) = estimate_by_id(1, 10, 0, 10000)
+    assert e.ticket_cents == 6500
+}
+
+pub fn main() -> u8 { 0 }
