@@ -1,14 +1,15 @@
 # Skillet & Spoon — cooking classes with a Blood admin engine
 
-Live app: <https://skillet-and-spoon-cooking-classes-0oiju2.freebuff.site> (preview: <https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site>)
+Live app: <https://skillet-and-spoon-cooking-classes-0oiju2.freebuff.site>
 
 A WebAssembly application with two views:
 
 - **Classes** — a storefront that shows eight cooking classes across six cuisines.
 - **Admin window** — a back-office calculator that estimates profit, break-even
   participants, ingredient cost, estimated ingredient cost, marketing cost, the
-  time needed to fill a class, and how many pieces of promotion material a dense
-  commercial market needs.
+  time needed to fill a class, how many pieces of promotion material a dense
+  commercial market needs, and profit per owner hour after counting prep,
+  teaching, marketing and clean-up time.
 
 All class data and every calculation live in the Blood package in this repo.
 The browser loads the compiled `site/blood.wasm` module and calls its exported
@@ -58,6 +59,12 @@ Every export writes UTF-8 JSON into a caller buffer allocated with
 - **Break-even with marketing**: repeats the operating break-even while
   replacing the fixed cost with `fixed + marketing cost for N`, until `N` stops
   changing. Returns 0 when the ticket does not cover per-seat costs.
+- **Owner hours**: each class has `prep_min`, `duration_min` (teaching) and
+  `clean_min`. Marketing minutes are
+  `days_to_fill * market_min_per_day + market_setup_min`. Total owner minutes
+  are the sum of prep, teaching, marketing and clean-up.
+- **Profit per owner hour**: `profit * 60 / total_owner_minutes` (estimated
+  profit and revenue per hour use the same divisor).
 
 ## Build
 
@@ -85,7 +92,5 @@ to `main` when they change, so the repository runs on its own.
 The Pasta, Bread and Chocolate cards do not have photos and use styled
 fallbacks.
 
-Live sites (Freebuff Sites, site id `d5d974be-8d81-4d83-8cf0-57150c0a37ea` in `site-id.txt`):
-
-- Production: <https://skillet-and-spoon-cooking-classes-0oiju2.freebuff.site>
-- Preview: <https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site>
+Live site: hosted on Freebuff Sites. Site id: `d5d974be-8d81-4d83-8cf0-57150c0a37ea`
+(saved in `site-id.txt`).
