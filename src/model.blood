@@ -1,0 +1,349 @@
+/// Data model and seed catalog for the cooking class planner.
+/// All money is in cents. All rates are in basis points (10000 = 100%).
+namespace cookcalc
+
+@derive(std.Json, std.Show)
+pub struct Ingredient {
+    name: str
+    /// Amount one participant uses.
+    qty: u64
+    unit: str
+    /// Price of one retail pack.
+    pack_cents: u64
+    /// Units in one retail pack.
+    pack_qty: u64
+}
+
+@derive(std.Json, std.Show)
+pub struct MarketingDefaults {
+    ad_cpc_cents: u64
+    click_to_lead_bp: u64
+    lead_to_booking_bp: u64
+    /// Impressions per day for the class campaign.
+    daily_reach: u64
+    click_through_bp: u64
+    /// Creative production cost for one campaign.
+    campaign_base_cents: u64
+    /// Promotion touches one client needs before booking.
+    touches: u64
+    /// Leads per 10000 promotion pieces (600 = 6%).
+    piece_yield_bp: u64
+    /// Days to prepare the campaign before it starts.
+    setup_days: u64
+}
+
+@derive(std.Json, std.Show)
+pub struct CookingClass {
+    id: u64
+    title: str
+    category: str
+    chef: str
+    venue: str
+    next_session: str
+    level: str
+    description: str
+    menu: Vec<str>
+    duration_min: u64
+    ticket_cents: u64
+    max_seats: u64
+    /// Fixed venue hire for one session.
+    venue_fixed_cents: u64
+    /// Venue charge for each participant.
+    venue_per_head_cents: u64
+    /// Instructor fee for one session.
+    chef_cents: u64
+    /// Gas, linen and consumables for one session.
+    fixed_supplies_cents: u64
+    /// Shared pantry staples for one session.
+    pantry_cents: u64
+    /// Expected spoilage and waste (1200 = 12%).
+    waste_bp: u64
+    /// Expected ingredient price movement (800 = 8%).
+    price_swing_bp: u64
+    ingredients: Vec<Ingredient>
+    marketing: MarketingDefaults
+}
+
+priv fn ing(name: str, qty: u64, unit: str, pack_cents: u64, pack_qty: u64) -> Ingredient {
+    Ingredient { name: name.clone(), qty, unit: unit.clone(), pack_cents, pack_qty }
+}
+
+priv fn mkt(cpc: u64, ctl: u64, ltb: u64, reach: u64, ctr: u64, base: u64, touches: u64, yield_bp: u64, setup: u64) -> MarketingDefaults {
+    MarketingDefaults {
+        ad_cpc_cents: cpc
+        click_to_lead_bp: ctl
+        lead_to_booking_bp: ltb
+        daily_reach: reach
+        click_through_bp: ctr
+        campaign_base_cents: base
+        touches
+        piece_yield_bp: yield_bp
+        setup_days: setup
+    }
+}
+
+/// The full catalog: eight cooking classes across cuisines and formats.
+pub fn classes() -> Vec<CookingClass> {
+    [
+        CookingClass {
+            id: 1
+            title: "Pasta From Scratch"
+            category: "Italian"
+            chef: "Marco Bellini"
+            venue: "The Flour Mill Kitchen"
+            next_session: "Sat 10:00"
+            level: "Beginner"
+            description: "Mix, roll and cut fresh egg pasta by hand. Finish two sauces and sit down to eat what you made."
+            menu: ["Fresh tagliatelle", "San Marzano tomato sauce", "Brown butter and sage", "Parmigiano tasting"]
+            duration_min: 180
+            ticket_cents: 6500
+            max_seats: 16
+            venue_fixed_cents: 18000
+            venue_per_head_cents: 350
+            chef_cents: 15000
+            fixed_supplies_cents: 2500
+            pantry_cents: 3500
+            waste_bp: 1200
+            price_swing_bp: 800
+            ingredients: [
+                ing("Tipo 00 flour", 150, "g", 189, 1000)
+                ing("Semolina", 50, "g", 219, 1000)
+                ing("Eggs", 2, "each", 520, 12)
+                ing("Olive oil", 20, "ml", 799, 500)
+                ing("San Marzano tomatoes", 200, "g", 349, 400)
+                ing("Parmigiano", 30, "g", 899, 200)
+                ing("Basil", 5, "g", 249, 100)
+                ing("Garlic", 1, "clove", 120, 10)
+            ]
+            marketing: mkt(90, 1100, 4000, 4000, 250, 5000, 6, 600, 3)
+        }
+        CookingClass {
+            id: 2
+            title: "Sushi Rolling Masterclass"
+            category: "Japanese"
+            chef: "Aiko Tanaka"
+            venue: "Harbor Test Kitchen"
+            next_session: "Fri 18:30"
+            level: "Intermediate"
+            description: "Season rice, slice fish and roll three styles of sushi. Learn the knife skills that make clean cuts."
+            menu: ["Maki rolls", "Hand-pressed nigiri", "Inside-out rolls", "Miso soup"]
+            duration_min: 150
+            ticket_cents: 8500
+            max_seats: 12
+            venue_fixed_cents: 26000
+            venue_per_head_cents: 500
+            chef_cents: 22000
+            fixed_supplies_cents: 3500
+            pantry_cents: 4500
+            waste_bp: 1400
+            price_swing_bp: 1000
+            ingredients: [
+                ing("Sushi rice", 120, "g", 399, 1000)
+                ing("Nori sheets", 4, "each", 899, 50)
+                ing("Salmon, sashimi grade", 150, "g", 2899, 500)
+                ing("Cucumber", 60, "g", 199, 500)
+                ing("Avocado", 80, "g", 349, 500)
+                ing("Rice vinegar", 20, "ml", 349, 500)
+                ing("Wasabi", 10, "g", 499, 50)
+                ing("Soy sauce", 30, "ml", 399, 500)
+                ing("Pickled ginger", 15, "g", 249, 100)
+            ]
+            marketing: mkt(120, 1000, 3800, 3500, 220, 6500, 7, 550, 4)
+        }
+        CookingClass {
+            id: 3
+            title: "Artisan Bread Bootcamp"
+            category: "Bakery"
+            chef: "Lena Ortiz"
+            venue: "Community Oven House"
+            next_session: "Sun 09:00"
+            level: "Beginner"
+            description: "Build a starter, knead two doughs and bake crusty loaves in a stone oven. Take home a jar of starter."
+            menu: ["Country sourdough", "Whole wheat sandwich loaf", "Seeded rolls", "Flavored butter"]
+            duration_min: 240
+            ticket_cents: 5500
+            max_seats: 14
+            venue_fixed_cents: 14000
+            venue_per_head_cents: 200
+            chef_cents: 12000
+            fixed_supplies_cents: 2200
+            pantry_cents: 2800
+            waste_bp: 1000
+            price_swing_bp: 600
+            ingredients: [
+                ing("Bread flour", 500, "g", 179, 1000)
+                ing("Whole wheat flour", 150, "g", 199, 1000)
+                ing("Instant yeast", 7, "g", 299, 100)
+                ing("Fine salt", 10, "g", 79, 1000)
+                ing("Olive oil", 15, "ml", 799, 500)
+                ing("Seed mix", 30, "g", 399, 250)
+                ing("Butter", 40, "g", 349, 250)
+            ]
+            marketing: mkt(70, 1200, 4200, 5000, 280, 4000, 5, 650, 3)
+        }
+        CookingClass {
+            id: 4
+            title: "Thai Street Food Favorites"
+            category: "Thai"
+            chef: "Somchai Prasert"
+            venue: "Night Market Kitchen"
+            next_session: "Thu 18:00"
+            level: "Beginner"
+            description: "Balance sweet, sour, salty and hot. Cook curry, stir-fry and a herb salad over high heat."
+            menu: ["Green curry", "Pad kra pao", "Som tam salad", "Coconut sticky rice"]
+            duration_min: 180
+            ticket_cents: 7000
+            max_seats: 14
+            venue_fixed_cents: 20000
+            venue_per_head_cents: 400
+            chef_cents: 17000
+            fixed_supplies_cents: 3000
+            pantry_cents: 3800
+            waste_bp: 1300
+            price_swing_bp: 900
+            ingredients: [
+                ing("Jasmine rice", 150, "g", 249, 1000)
+                ing("Coconut milk", 200, "ml", 199, 400)
+                ing("Chicken thigh", 200, "g", 799, 1000)
+                ing("Fish sauce", 20, "ml", 349, 300)
+                ing("Tamarind paste", 20, "g", 399, 200)
+                ing("Lemongrass", 1, "stalk", 249, 5)
+                ing("Galangal", 20, "g", 299, 200)
+                ing("Bird's eye chili", 10, "g", 199, 100)
+                ing("Thai basil", 10, "g", 249, 100)
+                ing("Palm sugar", 30, "g", 349, 500)
+            ]
+            marketing: mkt(85, 1100, 3900, 4200, 240, 5500, 6, 600, 3)
+        }
+        CookingClass {
+            id: 5
+            title: "French Pastry Morning"
+            category: "Pastry"
+            chef: "Camille Laurent"
+            venue: "Atelier Beurre"
+            next_session: "Sat 08:30"
+            level: "Advanced"
+            description: "Laminate dough, pipe cream and temper chocolate. A small-group session for confident home bakers."
+            menu: ["Croissants", "Creme patissiere", "Chocolate eclairs", "Almond financiers"]
+            duration_min: 210
+            ticket_cents: 9500
+            max_seats: 10
+            venue_fixed_cents: 30000
+            venue_per_head_cents: 600
+            chef_cents: 26000
+            fixed_supplies_cents: 4200
+            pantry_cents: 5200
+            waste_bp: 1500
+            price_swing_bp: 1100
+            ingredients: [
+                ing("T45 flour", 200, "g", 229, 1000)
+                ing("European butter", 180, "g", 699, 500)
+                ing("Sugar", 100, "g", 129, 1000)
+                ing("Eggs", 3, "each", 520, 12)
+                ing("Whole milk", 200, "ml", 149, 1000)
+                ing("Dark chocolate 70%", 80, "g", 599, 200)
+                ing("Heavy cream", 150, "ml", 399, 500)
+                ing("Vanilla extract", 10, "ml", 899, 100)
+                ing("Almond flour", 60, "g", 899, 500)
+            ]
+            marketing: mkt(140, 950, 3600, 3000, 200, 8000, 7, 500, 4)
+        }
+        CookingClass {
+            id: 6
+            title: "Plant-Based Bowl Workshop"
+            category: "Vegan"
+            chef: "Nia Okafor"
+            venue: "Green Table Studio"
+            next_session: "Wed 18:30"
+            level: "Beginner"
+            description: "Build colorful bowls with grains, roasted vegetables and sauces. Fast, filling and budget friendly."
+            menu: ["Quinoa tabbouleh", "Roasted sweet potato", "Tahini lemon dressing", "Crispy chickpeas"]
+            duration_min: 120
+            ticket_cents: 4800
+            max_seats: 18
+            venue_fixed_cents: 12000
+            venue_per_head_cents: 250
+            chef_cents: 11000
+            fixed_supplies_cents: 2000
+            pantry_cents: 2600
+            waste_bp: 900
+            price_swing_bp: 700
+            ingredients: [
+                ing("Quinoa", 100, "g", 449, 1000)
+                ing("Chickpeas", 120, "g", 149, 500)
+                ing("Sweet potato", 200, "g", 199, 1000)
+                ing("Kale", 80, "g", 249, 300)
+                ing("Tahini", 30, "g", 699, 500)
+                ing("Lemon", 1, "each", 290, 10)
+                ing("Avocado", 80, "g", 349, 500)
+                ing("Pumpkin seeds", 20, "g", 399, 250)
+                ing("Smoked paprika", 5, "g", 299, 100)
+            ]
+            marketing: mkt(60, 1300, 4400, 5500, 300, 3500, 5, 700, 2)
+        }
+        CookingClass {
+            id: 7
+            title: "Wood-Fired Pizza Night"
+            category: "Italian"
+            chef: "Marco Bellini"
+            venue: "Ember Courtyard"
+            next_session: "Sat 17:30"
+            level: "Intermediate"
+            description: "Stretch dough, top with seasonal ingredients and bake in a wood-fired oven at 450 C."
+            menu: ["Neapolitan dough", "San Marzano pizza", "Prosciutto and basil", "Parmesan crust"]
+            duration_min: 150
+            ticket_cents: 7200
+            max_seats: 16
+            venue_fixed_cents: 22000
+            venue_per_head_cents: 450
+            chef_cents: 16000
+            fixed_supplies_cents: 3200
+            pantry_cents: 3600
+            waste_bp: 1100
+            price_swing_bp: 800
+            ingredients: [
+                ing("Pizza flour", 250, "g", 179, 1000)
+                ing("San Marzano tomatoes", 150, "g", 349, 400)
+                ing("Mozzarella", 120, "g", 499, 250)
+                ing("Prosciutto", 50, "g", 699, 100)
+                ing("Olive oil", 15, "ml", 799, 500)
+                ing("Instant yeast", 3, "g", 299, 100)
+                ing("Basil", 5, "g", 249, 100)
+                ing("Parmesan", 20, "g", 899, 200)
+            ]
+            marketing: mkt(95, 1050, 4000, 4500, 260, 6000, 6, 600, 3)
+        }
+        CookingClass {
+            id: 8
+            title: "Chocolate Tempering Lab"
+            category: "Dessert"
+            chef: "Camille Laurent"
+            venue: "Atelier Beurre"
+            next_session: "Fri 19:00"
+            level: "Advanced"
+            description: "Temper dark and milk chocolate, mold bonbons and make fillings, then box your own assortment."
+            menu: ["Tempered bonbons", "Ganache fillings", "Cocoa butter color", "Sea salt caramels"]
+            duration_min: 180
+            ticket_cents: 9000
+            max_seats: 12
+            venue_fixed_cents: 28000
+            venue_per_head_cents: 550
+            chef_cents: 24000
+            fixed_supplies_cents: 4000
+            pantry_cents: 4200
+            waste_bp: 1600
+            price_swing_bp: 1200
+            ingredients: [
+                ing("Couverture dark chocolate", 200, "g", 1799, 1000)
+                ing("Couverture milk chocolate", 100, "g", 1599, 1000)
+                ing("Heavy cream", 150, "ml", 399, 500)
+                ing("Butter", 60, "g", 699, 500)
+                ing("Glucose syrup", 30, "g", 399, 500)
+                ing("Cocoa butter", 20, "g", 1299, 250)
+                ing("Sea salt", 2, "g", 199, 1000)
+                ing("Raspberries", 40, "g", 449, 250)
+            ]
+            marketing: mkt(150, 950, 3700, 3200, 210, 9000, 7, 500, 4)
+        }
+    ]
+}
