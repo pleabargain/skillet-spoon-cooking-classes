@@ -30,6 +30,10 @@ pub struct MarketingDefaults {
     piece_yield_bp: u64
     /// Days to prepare the campaign before it starts.
     setup_days: u64
+    /// Marketing work for each campaign day (minutes).
+    market_min_per_day: u64
+    /// Fixed campaign setup work (minutes).
+    market_setup_min: u64
 }
 
 @derive(std.Json, std.Show)
@@ -60,6 +64,10 @@ pub struct CookingClass {
     waste_bp: u64
     /// Expected ingredient price movement (800 = 8%).
     price_swing_bp: u64
+    /// Owner time to buy and prepare ingredients before class (minutes).
+    prep_min: u64
+    /// Owner time to clean the kitchen after class (minutes).
+    clean_min: u64
     ingredients: Vec<Ingredient>
     marketing: MarketingDefaults
 }
@@ -68,7 +76,7 @@ priv fn ing(name: str, qty: u64, unit: str, pack_cents: u64, pack_qty: u64) -> I
     Ingredient { name: name.clone(), qty, unit: unit.clone(), pack_cents, pack_qty }
 }
 
-priv fn mkt(cpc: u64, ctl: u64, ltb: u64, reach: u64, ctr: u64, base: u64, touches: u64, yield_bp: u64, setup: u64) -> MarketingDefaults {
+priv fn mkt(cpc: u64, ctl: u64, ltb: u64, reach: u64, ctr: u64, base: u64, touches: u64, yield_bp: u64, setup: u64, mppd: u64, setup_min: u64) -> MarketingDefaults {
     MarketingDefaults {
         ad_cpc_cents: cpc
         click_to_lead_bp: ctl
@@ -79,6 +87,8 @@ priv fn mkt(cpc: u64, ctl: u64, ltb: u64, reach: u64, ctr: u64, base: u64, touch
         touches
         piece_yield_bp: yield_bp
         setup_days: setup
+        market_min_per_day: mppd
+        market_setup_min: setup_min
     }
 }
 
@@ -105,6 +115,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 3500
             waste_bp: 1200
             price_swing_bp: 800
+            prep_min: 120
+            clean_min: 45
             ingredients: [
                 ing("Tipo 00 flour", 150, "g", 189, 1000)
                 ing("Semolina", 50, "g", 219, 1000)
@@ -115,7 +127,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Basil", 5, "g", 249, 100)
                 ing("Garlic", 1, "clove", 120, 10)
             ]
-            marketing: mkt(90, 1100, 4000, 4000, 250, 5000, 6, 600, 3)
+            marketing: mkt(90, 1100, 4000, 4000, 250, 5000, 6, 600, 3, 30, 120)
         }
         CookingClass {
             id: 2
@@ -137,6 +149,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 4500
             waste_bp: 1400
             price_swing_bp: 1000
+            prep_min: 150
+            clean_min: 60
             ingredients: [
                 ing("Sushi rice", 120, "g", 399, 1000)
                 ing("Nori sheets", 4, "each", 899, 50)
@@ -148,7 +162,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Soy sauce", 30, "ml", 399, 500)
                 ing("Pickled ginger", 15, "g", 249, 100)
             ]
-            marketing: mkt(120, 1000, 3800, 3500, 220, 6500, 7, 550, 4)
+            marketing: mkt(120, 1000, 3800, 3500, 220, 6500, 7, 550, 4, 35, 150)
         }
         CookingClass {
             id: 3
@@ -170,6 +184,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 2800
             waste_bp: 1000
             price_swing_bp: 600
+            prep_min: 180
+            clean_min: 60
             ingredients: [
                 ing("Bread flour", 500, "g", 179, 1000)
                 ing("Whole wheat flour", 150, "g", 199, 1000)
@@ -179,7 +195,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Seed mix", 30, "g", 399, 250)
                 ing("Butter", 40, "g", 349, 250)
             ]
-            marketing: mkt(70, 1200, 4200, 5000, 280, 4000, 5, 650, 3)
+            marketing: mkt(70, 1200, 4200, 5000, 280, 4000, 5, 650, 3, 25, 90)
         }
         CookingClass {
             id: 4
@@ -201,6 +217,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 3800
             waste_bp: 1300
             price_swing_bp: 900
+            prep_min: 120
+            clean_min: 45
             ingredients: [
                 ing("Jasmine rice", 150, "g", 249, 1000)
                 ing("Coconut milk", 200, "ml", 199, 400)
@@ -213,7 +231,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Thai basil", 10, "g", 249, 100)
                 ing("Palm sugar", 30, "g", 349, 500)
             ]
-            marketing: mkt(85, 1100, 3900, 4200, 240, 5500, 6, 600, 3)
+            marketing: mkt(85, 1100, 3900, 4200, 240, 5500, 6, 600, 3, 30, 120)
         }
         CookingClass {
             id: 5
@@ -235,6 +253,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 5200
             waste_bp: 1500
             price_swing_bp: 1100
+            prep_min: 210
+            clean_min: 75
             ingredients: [
                 ing("T45 flour", 200, "g", 229, 1000)
                 ing("European butter", 180, "g", 699, 500)
@@ -246,7 +266,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Vanilla extract", 10, "ml", 899, 100)
                 ing("Almond flour", 60, "g", 899, 500)
             ]
-            marketing: mkt(140, 950, 3600, 3000, 200, 8000, 7, 500, 4)
+            marketing: mkt(140, 950, 3600, 3000, 200, 8000, 7, 500, 4, 40, 150)
         }
         CookingClass {
             id: 6
@@ -268,6 +288,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 2600
             waste_bp: 900
             price_swing_bp: 700
+            prep_min: 90
+            clean_min: 30
             ingredients: [
                 ing("Quinoa", 100, "g", 449, 1000)
                 ing("Chickpeas", 120, "g", 149, 500)
@@ -279,7 +301,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Pumpkin seeds", 20, "g", 399, 250)
                 ing("Smoked paprika", 5, "g", 299, 100)
             ]
-            marketing: mkt(60, 1300, 4400, 5500, 300, 3500, 5, 700, 2)
+            marketing: mkt(60, 1300, 4400, 5500, 300, 3500, 5, 700, 2, 25, 90)
         }
         CookingClass {
             id: 7
@@ -301,6 +323,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 3600
             waste_bp: 1100
             price_swing_bp: 800
+            prep_min: 150
+            clean_min: 45
             ingredients: [
                 ing("Pizza flour", 250, "g", 179, 1000)
                 ing("San Marzano tomatoes", 150, "g", 349, 400)
@@ -311,7 +335,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Basil", 5, "g", 249, 100)
                 ing("Parmesan", 20, "g", 899, 200)
             ]
-            marketing: mkt(95, 1050, 4000, 4500, 260, 6000, 6, 600, 3)
+            marketing: mkt(95, 1050, 4000, 4500, 260, 6000, 6, 600, 3, 30, 120)
         }
         CookingClass {
             id: 8
@@ -333,6 +357,8 @@ pub fn classes() -> Vec<CookingClass> {
             pantry_cents: 4200
             waste_bp: 1600
             price_swing_bp: 1200
+            prep_min: 180
+            clean_min: 60
             ingredients: [
                 ing("Couverture dark chocolate", 200, "g", 1799, 1000)
                 ing("Couverture milk chocolate", 100, "g", 1599, 1000)
@@ -343,7 +369,7 @@ pub fn classes() -> Vec<CookingClass> {
                 ing("Sea salt", 2, "g", 199, 1000)
                 ing("Raspberries", 40, "g", 449, 250)
             ]
-            marketing: mkt(150, 950, 3700, 3200, 210, 9000, 7, 500, 4)
+            marketing: mkt(150, 950, 3700, 3200, 210, 9000, 7, 500, 4, 40, 150)
         }
     ]
 }
