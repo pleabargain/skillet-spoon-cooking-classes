@@ -1,0 +1,3 @@
+# Blood compiler cache (outside the repo by default)
+.blood-cache/
+node_modules/

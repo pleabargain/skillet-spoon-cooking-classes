@@ -1,0 +1,6 @@
+Package {
+    name: "cookcalc"
+    version: "0.1.0"
+    entry: "cookcalc.main"
+    ffi: Ffi { symbols: ["catalog_json", "admin_overview_json", "estimate_json"] }
+}

@@ -1,0 +1,27 @@
+name: Build Blood WebAssembly engine
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood, Clang and wasm-ld
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld
+      - name: Test, lint and build WebAssembly
+        run: |
+          blood test
+          blood check
+          blood lint
+          blood build cookcalc --emit cdylib --target wasm32-unknown-unknown -o site/blood.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-wasm
+          path: site/blood.wasm
