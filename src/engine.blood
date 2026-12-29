@@ -51,6 +51,14 @@ pub struct Estimate {
     profit_per_participant_cents: i64
     margin_bp: i64
     contribution_per_participant_cents: i64
+    prep_minutes: u64
+    teach_minutes: u64
+    market_minutes: u64
+    clean_minutes: u64
+    total_minutes: u64
+    profit_per_hour_cents: i64
+    estimated_profit_per_hour_cents: i64
+    revenue_per_hour_cents: u64
     break_even_participants: u64
     operating_break_even_participants: u64
     break_even_revenue_cents: u64
@@ -88,6 +96,8 @@ pub struct OverviewClass {
     profit_cents: i64
     estimated_profit_cents: i64
     margin_bp: i64
+    profit_per_hour_cents: i64
+    total_minutes: u64
     break_even_participants: u64
     operating_break_even_participants: u64
     break_even_reached: bool
@@ -207,6 +217,12 @@ pub fn estimate_for(c: CookingClass, participants: u64, ticket_cents: u64, densi
     let est_profit = profit - risk.to_i64()
     let per_participant = if participants > 0 { profit / participants.to_i64() } else { 0 }
     let margin_bp = if revenue > 0 { profit * 10000 / revenue.to_i64() } else { 0 }
+    // Owner hours: buy and prep, teach, market the class until the room is full, then clean up.
+    let market_minutes = plan.days_to_fill * c.marketing.market_min_per_day + c.marketing.market_setup_min
+    let total_minutes = c.prep_min + c.duration_min + market_minutes + c.clean_min
+    let profit_per_hour = if total_minutes > 0 { profit * 60 / total_minutes.to_i64() } else { 0 }
+    let est_profit_per_hour = if total_minutes > 0 { est_profit * 60 / total_minutes.to_i64() } else { 0 }
+    let revenue_per_hour = if total_minutes > 0 { revenue * 60 / total_minutes } else { 0 }
     let contribution = ticket_cents.to_i64() - per_head.to_i64() - c.venue_per_head_cents.to_i64()
     let be = break_even_with_marketing(c, ticket_cents, density)
     let op_be = operating_break_even(c, ticket_cents)
@@ -241,6 +257,14 @@ pub fn estimate_for(c: CookingClass, participants: u64, ticket_cents: u64, densi
         profit_per_participant_cents: per_participant
         margin_bp
         contribution_per_participant_cents: contribution
+        prep_minutes: c.prep_min
+        teach_minutes: c.duration_min
+        market_minutes
+        clean_minutes: c.clean_min
+        total_minutes
+        profit_per_hour_cents: profit_per_hour
+        estimated_profit_per_hour_cents: est_profit_per_hour
+        revenue_per_hour_cents: revenue_per_hour
         break_even_participants: be
         operating_break_even_participants: op_be
         break_even_revenue_cents: be * ticket_cents
@@ -308,6 +332,8 @@ pub fn overview() -> Vec<OverviewClass> {
             profit_cents: e.profit_cents
             estimated_profit_cents: e.estimated_profit_cents
             margin_bp: e.margin_bp
+            profit_per_hour_cents: e.profit_per_hour_cents
+            total_minutes: e.total_minutes
             break_even_participants: e.break_even_participants
             operating_break_even_participants: e.operating_break_even_participants
             break_even_reached: e.break_even_reached
@@ -400,6 +426,35 @@ test "break-even participants reach zero profit and one fewer does not" {
     let below = estimate_for(c, be - 1, c.ticket_cents, 10000)
     assert below.profit_cents < 0
     assert at_be.break_even_reached
+}
+
+test "owner hours include prep, teaching, marketing and clean-up" {
+    let assert .Some(c) = find_class(1)
+    let e = estimate_for(c, 16, c.ticket_cents, 10000)
+    // Prep 120 + teach 180 + clean 45 + (days_to_fill * 30 + 120) marketing minutes
+    let expected_market = e.days_to_fill * 30 + 120
+    assert e.prep_minutes == 120
+    assert e.teach_minutes == 180
+    assert e.clean_minutes == 45
+    assert e.market_minutes == expected_market
+    assert e.total_minutes == 120 + 180 + 45 + expected_market
+    assert e.market_minutes > c.marketing.market_setup_min
+    assert e.profit_per_hour_cents == e.profit_cents * 60 / e.total_minutes.to_i64()
+    assert e.estimated_profit_per_hour_cents == e.estimated_profit_cents * 60 / e.total_minutes.to_i64()
+    assert e.revenue_per_hour_cents == e.revenue_cents * 60 / e.total_minutes
+    assert e.profit_per_hour_cents < e.revenue_per_hour_cents.to_i64()
+}
+
+test "less marketing time gives a higher hourly profit rate" {
+    let assert .Some(c) = find_class(1)
+    let normal = estimate_for(c, 16, c.ticket_cents, 10000)
+    let dense = estimate_for(c, 16, c.ticket_cents, 20000)
+    assert dense.days_to_fill >= normal.days_to_fill
+    assert dense.market_minutes >= normal.market_minutes
+    assert dense.total_minutes >= normal.total_minutes
+    if dense.total_minutes > normal.total_minutes {
+        assert dense.profit_per_hour_cents <= normal.profit_per_hour_cents
+    }
 }
 
 test "break-even below the ticket price margin is reported as zero" {
