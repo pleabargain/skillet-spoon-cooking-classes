@@ -1,6 +1,6 @@
 # Skillet & Spoon — cooking classes with a Blood admin engine
 
-Live app: <https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site>
+Live app: <https://skillet-and-spoon-cooking-classes-0oiju2.freebuff.site> (preview: <https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site>)
 
 A WebAssembly application with two views:
 
@@ -72,18 +72,20 @@ blood build cookcalc --emit cdylib --target wasm32-unknown-unknown -o site/blood
 ```
 
 Or run `scripts/build-wasm.sh`. The GitHub Actions workflow in
-`.github/workflows/build-wasm.yml` runs the same steps and uploads the built
-`blood.wasm` artifact. The compiled module is a build output, so it is not
-committed here.
+`.github/workflows/build-wasm.yml` runs the same steps, uploads the built
+`blood.wasm` artifact, and commits `site/blood.wasm` and the class photos back
+to `main` when they change, so the repository runs on its own.
 
 ## Site
 
-- `site/` — `index.html`, `styles.css`, `app.js`; put the built `blood.wasm` here.
+- `site/` — `index.html`, `styles.css`, `app.js`, built `blood.wasm` and class photos in `img/`.
 - `worker.js` — Cloudflare Worker that serves the assets.
 - `deploy.json` — Sites deploy manifest.
 
-Class photos for the five cards that have them are served from the live
-deployment (`site/img/` there); the other three cards use styled fallbacks.
+The Pasta, Bread and Chocolate cards do not have photos and use styled
+fallbacks.
 
-Live site: hosted on Freebuff Sites. Site id: `d5d974be-8d81-4d83-8cf0-57150c0a37ea`
-(saved in `site-id.txt`).
+Live sites (Freebuff Sites, site id `d5d974be-8d81-4d83-8cf0-57150c0a37ea` in `site-id.txt`):
+
+- Production: <https://skillet-and-spoon-cooking-classes-0oiju2.freebuff.site>
+- Preview: <https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site>

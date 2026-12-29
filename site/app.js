@@ -7,8 +7,8 @@ const state = {
   filter: "All",
 };
 
-// Photos are hosted with the live deployment so the repository stays text-only.
-const ASSET_BASE = "https://skillet-and-spoon-cooking-classes-0oiju2-preview.freebuff.site/img/";
+// Class photos live in site/img/ beside the page.
+const ASSET_BASE = "img/";
 const IMAGES = {
   2: ASSET_BASE + "sushi.jpg",
   4: ASSET_BASE + "thai.jpg",
