@@ -46,6 +46,15 @@ function mult(bp) {
   return (bp / 10000).toFixed(2).replace(/0$/, "") + "×";
 }
 
+// Minutes as hours, e.g. 615 -> "10.3 h".
+function hours(min) {
+  return (min / 60).toFixed(1).replace(/\.0$/, "") + " h";
+}
+
+function minutesText(min) {
+  return `${min} min (${hours(min)})`;
+}
+
 async function loadEngine() {
   const response = await fetch("blood.wasm");
   if (!response.ok) throw new Error("blood.wasm did not load: " + response.status);
@@ -154,6 +163,7 @@ function renderOverview() {
           <td class="num">${money(o.estimated_ingredient_cost_cents, true)}</td>
           <td class="num">${money(o.marketing_cost_cents)}</td>
           <td class="num ${profitClass}">${signedMoney(o.profit_cents)}</td>
+          <td class="num ${o.profit_per_hour_cents >= 0 ? "pos" : "neg"}">${signedMoney(o.profit_per_hour_cents)}/h</td>
           <td class="num">${be}</td>
           <td class="num">${o.days_to_fill}</td>
           <td class="num">${int.format(o.pieces_total)}</td>
@@ -210,6 +220,7 @@ function renderEstimate(e) {
   el("tiles").innerHTML = [
     tile("Profit at this turnout", `<span class="${profitClass}">${signedMoney(e.profit_cents)}</span>`, `Revenue ${money(e.revenue_cents)} · margin ${pct(e.margin_bp)}`),
     tile("Profit with estimated ingredients", `<span class="${estClass}">${signedMoney(e.estimated_profit_cents)}</span>`, `Risk reserve ${money(e.ingredient_risk_cents, true)} for waste and price movement`),
+    tile("Profit per owner hour", `<span class="${e.profit_per_hour_cents >= 0 ? "pos" : "neg"}">${signedMoney(e.profit_per_hour_cents)}/h</span>`, `${hours(e.total_minutes)} of work: prep, teach, market and clean-up`),
     tile("Break-even participants", `${e.break_even_participants === 0 ? "—" : e.break_even_participants} ${beBadge}`, beSub),
     tile("Time to fill the room", `${e.days_to_fill} days`, `${(e.days_to_fill / 7).toFixed(1)} weeks · ${int.format(e.daily_clicks)} clicks per day · ${e.participants} seats`),
     tile("Promotion material", `${int.format(e.pieces_total)} pieces`, `${e.creative_assets} creative assets · market density ${mult(e.market_density_bp)}`),
@@ -234,6 +245,14 @@ function renderEstimate(e) {
       <dt>Contribution per participant</dt><dd>${money(e.contribution_per_participant_cents, true)}</dd>
       <dt>Operating break-even (before marketing)</dt><dd>${e.operating_break_even_participants === 0 ? "never" : e.operating_break_even_participants + " seats"}</dd>
       <dt>Break-even with marketing</dt><dd>${beLabel}</dd>
+      <dt class="total">Prep time (buy and prepare)</dt><dd class="total">${minutesText(e.prep_minutes)}</dd>
+      <dt>Teaching time</dt><dd>${minutesText(e.teach_minutes)}</dd>
+      <dt>Marketing time (${e.days_to_fill} campaign days)</dt><dd>${minutesText(e.market_minutes)}</dd>
+      <dt>Clean-up time</dt><dd>${minutesText(e.clean_minutes)}</dd>
+      <dt>Total owner time</dt><dd>${minutesText(e.total_minutes)}</dd>
+      <dt>Profit per owner hour (all hours)</dt><dd class="${e.profit_per_hour_cents >= 0 ? "pos" : "neg"}">${signedMoney(e.profit_per_hour_cents)}/h</dd>
+      <dt>Estimated profit per owner hour</dt><dd class="${e.estimated_profit_per_hour_cents >= 0 ? "pos" : "neg"}">${signedMoney(e.estimated_profit_per_hour_cents)}/h</dd>
+      <dt>Revenue per owner hour</dt><dd>${money(e.revenue_per_hour_cents, true)}/h</dd>
     </dl>`;
 
   el("ingredient-body").innerHTML = e.ingredient_lines
@@ -258,6 +277,7 @@ function renderEstimate(e) {
       <dt>Creative production</dt><dd>${money(e.campaign_base_cents)}</dd>
       <dt class="total">Estimated marketing cost</dt><dd class="total">${money(e.marketing_cost_cents)}</dd>
       <dt>Daily clicks at current reach</dt><dd>${int.format(e.daily_clicks)}</dd>
+      <dt>Marketing work to fill the room</dt><dd>${minutesText(e.market_minutes)}</dd>
       <dt class="total">Time to get enough clients</dt><dd class="total">${e.days_to_fill} days (${(e.days_to_fill / 7).toFixed(1)} weeks)</dd>
     </dl>
     <h4 class="sub">Promotion material for a dense market</h4>
